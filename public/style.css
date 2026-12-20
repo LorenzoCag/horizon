@@ -249,3 +249,23 @@ dialog h2{line-height:1.35}
  .stream input{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Contractor profile */
+.profileHead ul{margin:12px 0;padding-left:20px;line-height:1.7}
+.profileHead p{margin:10px 0}
+.profileHead details,.lobby details{margin-top:12px;font-size:13px;line-height:1.6;color:var(--muted)}
+.profileHead summary,.lobby summary{cursor:pointer;color:var(--blue);font-weight:550}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.tags span{background:#eef3fb;color:#30476a;border-radius:5px;padding:4px 8px;font-size:12px}
+.lobby h3{margin:18px 0 4px}
+.lobby .split{padding:7px 0;border-bottom:1px solid #eef1f6;font-size:13px}
+.lobby details a{display:block;padding:4px 0;font-size:12px}
+.lobby .scroll{margin-bottom:4px}
+.spark b.ytd{background:repeating-linear-gradient(45deg,#92aff9 0 3px,#c9d8fc 3px 6px)}
+.row.self{background:#f4f8ff}
+#filter .link,dialog .link{margin-left:10px}
+dialog .link{margin:14px 0 0}
+.tools label[hidden]{display:none}
+td.desc{min-width:260px}
+td.period{white-space:nowrap}
+#filter .matches{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+#filter .matches .link{margin-left:0}

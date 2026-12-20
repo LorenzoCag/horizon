@@ -84,7 +84,8 @@ function evidence(a,years){
  const key=kind==='agency'?a.name:a.id
  modal('<h2>'+pretty(a.name)+'</h2><small>'+esc(a.id)+' · '+esc(label||'National')+'</small><p>Net obligations changed by <b>'+signed(a.diff)+'</b> from FY '+(year-1)+' to FY '+year+'.</p>'+
  years.map((y,i)=>'<div class="split"><small>FY '+y+'</small><b>'+(a.history[i]==null?'Not in available ranking':money(a.history[i]))+'</b></div>').join('')+
- '<p>Compare the largest actions in both years. Did a single award modification drive the shift, or did several purchases change?</p><small>Open nationwide transactions for this entry. This replaces any existing filter.</small><div class="pager">'+[year-1,year].map(y=>'<button data-year="'+y+'">FY '+y+' actions →</button>').join('')+'</div>')
+ (dimension==='recipient'?'<p>'+profileButton(a.id)+'</p>':'')+'<p>Compare the largest actions in both years. Did a single award modification drive the shift, or did several purchases change?</p><small>Open nationwide transactions for this entry. This replaces any existing filter.</small><div class="pager">'+[year-1,year].map(y=>'<button data-year="'+y+'">FY '+y+' actions →</button>').join('')+'</div>')
+ bindProfiles($('#detail'))
  all('[data-year]').forEach(b=>b.onclick=()=>{
   $('dialog').close();year=+b.dataset.year;$('#year').value=year
   filter(kind,String(key),a.name+' · '+a.id,'Transactions')

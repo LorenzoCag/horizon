@@ -134,6 +134,7 @@ function showDiscovery(scan,history,fy){
    b.setAttribute('aria-pressed',bookmarks.has(key))
    $('#choices button:last-child b').textContent=leads.filter(l=>bookmarks.has(l.key)).length
   })
+  bindProfiles($('#leadList'))
   all('.lead').forEach((el,i)=>{
    const l=filtered[i]
    el.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>detail(l.rows[b.dataset.action]))
@@ -160,7 +161,7 @@ function awardEvidence(l){
  return (info?'<p>Latest record · '+esc(info.competition)+' · Offers: '+esc(info.offers??'unreported')+'</p>'+(info.reason?'<p>Reported exception: '+esc(info.reason)+'</p>':''):'')+
  '<p>Sampled positive actions only. These do not represent the full award history.</p>'+
  l.rows.map((a,i)=>'<button class="action" data-action="'+i+'">'+esc(a['Action Date'])+' · Mod '+esc(a.Mod)+' · '+money(a['Transaction Amount'])+' →</button>').join('')+
- '<p>'+esc(l.rows[0]['Transaction Description'])+'</p><a target="_blank" rel="noopener" href="'+awardUrl(l.rows[0])+'">Official award history ↗</a>'
+ '<p>'+esc(l.rows[0]['Transaction Description'])+'</p><a target="_blank" rel="noopener" href="'+awardUrl(l.rows[0])+'">Official award history ↗</a>'+profileButton(l.rows[0]['Recipient UEI'])
 }
 function annualCard(l,fy){
  return '<h2>'+pretty(l.name)+' · '+(l.pct>0?'+':'')+percent(l.pct)+'</h2><p>'+labels[l.kind]+' · '+esc(l.id)+'</p><div class="takeaway">'+compact(l.prior)+' → '+compact(l.amount)+' · '+signed(l.diff)+'</div><small>FY '+(fy-1)+' to FY '+fy+' net obligations. Was the change driven by one large action?</small>'

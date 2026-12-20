@@ -32,11 +32,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&narrow.matches)menu
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const money=n=>n==null?'—':n.toLocaleString('en-US',{style:'currency',currency:'USD'})
 const compact=n=>n==null?'—':(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US',{notation:'compact',minimumFractionDigits:2,maximumFractionDigits:2})
-const pretty=s=>esc(s&&s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()).replace(/\b(Llc|Llp|Usa|It|Rtx|L3|Inc|Nasa|Bae|Saic|Ibm|Dhs|Uei)\b/g,c=>c==='Inc'?c:c.toUpperCase()).replace('Mckesson','McKesson').replace('Triwest','TriWest'):s)
+const pretty=s=>esc(s&&s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()).replace(/\b(Llc|Llp|Usa|It|Rtx|L3|Inc|Nasa|Bae|Saic|Ibm|Dhs|Uei)\b/g,c=>c==='Inc'?c:c.toUpperCase()).replace(/\bMc([a-z])/g,(m,c)=>'Mc'+c.toUpperCase()).replace('Triwest','TriWest'):s)
 const months='Oct Nov Dec Jan Feb Mar Apr May Jun Jul Aug Sep'.split(' ')
 const mapData=fetch('us.json').then(r=>r.json()).then(w=>topojson.feature(w,w.objects.states).features)
 const categories={recipient:['Contractors','vendor'],awarding_agency:['Agencies','agency'],psc:['Products & services','psc'],states:['States & territories','state']}
-let year=2025,tab=location.hash==='#discovery'?'Discovery':location.hash==='#investigations'?'Investigations':'Overview',scope='',value='',label='',page=1,data,previous,transactions,seq=0,exportRows=[]
+function fromHash(){
+ const h=location.hash
+ if(h.startsWith('#profile/')){profileId=decodeURIComponent(h.slice(9));return 'Profile'}
+ return h==='#discovery'?'Discovery':h==='#investigations'?'Investigations':'Overview'
+}
+let year=2025,tab=fromHash(),scope='',value='',label='',page=1,data,previous,transactions,seq=0,exportRows=[]
 const today=new Date(),currentFY=today.getFullYear()+Number(today.getMonth()>=9)
 for(let y=currentFY;y>=2022;y--)$('#year').add(new Option('FY '+y+(y===currentFY?' · YTD':''),y,false,y===year))
 function request(y,p=1){
@@ -62,15 +67,14 @@ function busy(flag){
 async function load(){
  const id=++seq
  busy(true)
- $('#filter').innerHTML=scope?esc(label)+' <button>Clear filter ×</button>':''
- if(scope)$('#filter button').onclick=()=>filter('','','',tab==='Investigations'?tab:'Overview')
+ filterBar()
  try{
   const result=await request(year)
   if(id!==seq)return
   if(!result.months && !result.transactions)throw Error()
-  data=result;previous=null;transactions=data.transactions;busy(false);render()
+  data=result;previous=null;transactions=data.transactions;busy(false);filterBar();render()
   window.scrollTo(0,0)
-  if(tab!=='Discovery'&&tab!=='Investigations'&&!scope&&year>2022&&year<currentFY)request(year-1).then(d=>{
+  if(!['Discovery','Investigations','Profile'].includes(tab)&&!scope&&year>2022&&year<currentFY)request(year-1).then(d=>{
    if(seq===id){previous=d;if(page===1&&tab==='Overview')render()}
   }).catch(()=>{})
  }catch{
@@ -79,6 +83,15 @@ async function load(){
   $('#status').innerHTML='Could not retrieve this selection. <button>Retry</button>'
   $('#status button').onclick=load
  }
+}
+// A name search can match several recipients, so offer a profile for each match.
+function filterBar(){
+ const uei=scope==='vendor'&&/^[A-Z0-9]{12}$/.test(value)
+ const matches=scope==='vendor'&&!uei&&data?(data.recipient||[]).filter(r=>r.uei||r.recipient_id).slice(0,5):[]
+ $('#filter').innerHTML=scope?esc(label)+' <button>Clear filter ×</button>'+(uei?profileButton(value):'')+
+  (matches.length?'<div class="matches">Contractor profiles: '+matches.map(r=>'<button class="link" data-profile="'+esc(r.uei||r.recipient_id)+'">'+pretty(r.name)+' →</button>').join('')+(data.recipient.length>5?'<small>Top 5 of '+data.recipient.length+' matches by obligations</small>':'')+'</div>':''):''
+ bindProfiles($('#filter'))
+ if(scope)$('#filter button').onclick=()=>filter('','','',tab==='Investigations'?tab:'Overview')
 }
 const sum=d=>d?.months?.reduce((n,m)=>n+m.aggregated_amount,0)
 function change(a,b,fallback){
@@ -161,16 +174,19 @@ async function turn(n){
 }
 function render(){
  investigationVersion++
- history.replaceState(null,"",tab==="Discovery"?"#discovery":tab==="Investigations"?"#investigations":location.pathname)
+ history.replaceState(null,"",tab==="Profile"?"#profile/"+encodeURIComponent(profileId):tab==="Discovery"?"#discovery":tab==="Investigations"?"#investigations":location.pathname)
+ $('.tools label').hidden=tab==='Profile'
+ $('#filter').hidden=tab==='Profile'
  hideTip()
  const overview=tab==='Overview',tx=tab==='Transactions'
  const k=Object.keys(categories).find(k=>categories[k][0]===tab)
  all('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))
  $('h1').textContent=overview?'Federal contract spending':tab
  $('#subtitle').textContent='U.S. federal government  ·  Oct 1, '+(year-1)+' – '+(year===currentFY?'year to date · reporting incomplete':'Sep 30, '+year)
- $('#current').textContent=tab
+ $('#current').textContent=tab==='Profile'?'Contractor profile':tab
  $('#date').textContent='Data retrieved '+new Date(data.date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
  $('#status').textContent=Object.values(data).includes(null)?'Some source queries failed. Missing panels may be incomplete.':''
+ if(tab==='Profile')return contractorProfile(investigationVersion)
  if(tab==='Discovery')return discovery(investigationVersion)
  if(tab==='Investigations'&&year===currentFY){
   $('#export').disabled=true
@@ -212,7 +228,8 @@ function modal(html){$('#detail').innerHTML=html;$('dialog').showModal()}
 $('#close').onclick=()=>$('dialog').close()
 function detail(a){
  const entries={'Obligation':money(a['Transaction Amount']),'Action date':a['Action Date'],'Award ID':a['Award ID'],'Modification':a.Mod,'Recipient UEI':a['Recipient UEI'],'Awarding agency':a['Awarding Agency'],'Subagency':a['Awarding Sub Agency'],'Funding agency':a['Funding Agency'],'Work location':[a.pop_city_name,a.pop_state_code,a.pop_country_name].filter(Boolean).join(', '),'Product code':a.product_or_service_code}
- modal('<h2>'+pretty(a['Recipient Name'])+'</h2><p>'+esc(a['Transaction Description'])+'</p>'+Object.entries(entries).map(([k,v])=>'<div class="split"><small>'+k+'</small>'+esc(v)+'</div>').join('')+'<a target="_blank" rel="noopener" href="https://www.usaspending.gov/award/'+encodeURIComponent(a.generated_internal_id)+'/">Open award on USAspending ↗</a>')
+ modal('<h2>'+pretty(a['Recipient Name'])+'</h2><p>'+esc(a['Transaction Description'])+'</p>'+Object.entries(entries).map(([k,v])=>'<div class="split"><small>'+k+'</small>'+esc(v)+'</div>').join('')+'<a target="_blank" rel="noopener" href="https://www.usaspending.gov/award/'+encodeURIComponent(a.generated_internal_id)+'/">Open award on USAspending ↗</a>'+profileButton(a['Recipient UEI']))
+ bindProfiles($('#detail'))
 }
 $('#info').onclick=()=>modal(`<h2>Reading the numbers</h2>
 <p><b>Net obligations</b> are commitments made in the federal fiscal year, less reductions. Cash payments and potential future contract values are separate measures. Red monthly bars indicate net reductions.</p>
@@ -220,6 +237,7 @@ $('#info').onclick=()=>modal(`<h2>Reading the numbers</h2>
 <p><b>Location</b> is the reported primary place of performance. Blue shades divide reporting locations into six groups by amount. Gray indicates missing data. National totals can include work abroad.</p>
 <p><b>Contractors</b> are individual recipients. One parent company can have multiple Unique Entity IDs (UEIs). Rankings show up to 100 entries. Selecting an entry replaces the previous filter. Year comparisons use national totals.</p>
 <p><b>Investigations</b> compares nominal net obligations for matched entities. The CSV includes the filtered comparison rows. The latest fiscal year can change as agencies report. A change alone does not demonstrate wrongdoing.</p>
+<p><b>Contractor profiles</b> combine one recipient ID's prime contracts with lobbying reports whose client name exactly matches the company or its parent after removing suffixes like Inc. Lobbying is by calendar year and contracts by fiscal year. Similar names are listed, not counted.</p>
 <p><b>Export</b> downloads the current ranking or up to 50 transactions on the overview or a transaction page. Transactions are sorted by obligation, up to 100 pages. Data is cached locally for 24 hours. Federal records may be revised or delayed.</p>
 <a href="https://www.usaspending.gov/" target="_blank" rel="noopener">Explore the official source ↗</a>`)
 $('#export').onclick=()=>{
@@ -237,4 +255,4 @@ $('#export').onclick=()=>{
 }
 load()
 
-window.addEventListener('hashchange',()=>navigate(location.hash==='#discovery'?'Discovery':location.hash==='#investigations'?'Investigations':'Overview'))
+window.addEventListener('hashchange',()=>navigate(fromHash()))
