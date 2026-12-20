@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict')
+const analyze=require('./public/trends')
+const row=(uei,amount)=>({uei,name:'Same company',amount})
+const year=(...recipient)=>({recipient,months:Array.from({length:12},(_,i)=>({time_period:{month:String(i+1)},aggregated_amount:i===11?20:10}))})
+const d={2023:year(row('a',1)),2024:year(row('a',2),row('c',0),row('d',9),row('d',10)),2025:year(row('a',3),row('b',5),row('c',10),row('d',11),row('e',1))}
+const result=analyze(d,2025,'recipient')
+assert.deepEqual(result.matches.map(a=>a.id),['a','c'])
+assert.equal(result.matches[0].pct,50)
+assert.equal(result.matches[0].sustained,true)
+assert.equal(result.matches[1].pct,null)
+assert.equal(result.series.at(-1).september,2000/130)
+assert.equal(result.series.at(-1).concentration,3000/130)
+d[2025].months.pop()
+assert.equal(analyze(d,2025,'recipient').series.at(-1).concentration,null)
+assert.equal(analyze({...d,2024:null},2025,'recipient').matches.length,0)
+const rebound=analyze({...d,2023:year(row('a',5))},2025,'recipient').matches[0]
+assert.equal(rebound.rebound,true)
+assert.equal(rebound.sustained,false)

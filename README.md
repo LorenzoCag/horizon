@@ -1,9 +1,20 @@
-# Horizon
+# Horizon — federal contracts
 
-From this directory run `python3 server.py` and visit http://127.0.0.1:8765/ in your browser. Stop with Ctrl+C. Requires Python 3.10+ and curl. No npm install or API key needed.
+Run `python3 server.py` from this directory and open http://127.0.0.1:8765/. Stop with Ctrl+C. Requires Python 3.10+ and curl. No API key or package installation is required.
 
-The server checks the public RSS URLs in server.py every 15 minutes and caches the latest successful result per outlet in .news.json. Failed feeds may display older items. Saved reports use browser local storage. Search runs locally. Opening an article contacts the publisher.
+The server queries https://api.usaspending.gov/api/v2/search/ and caches successful responses under data/ for 24 hours. Uncached filters require internet access. Search terms go to USAspending. The UI and map are local. Map boundaries use US Atlas, with D3, TopoJSON and Inter bundled under public/.
 
-Map locations represent editorial coverage or country of origin. Counts reflect feed lengths and filters, not incident frequency. Topics are keyword guesses, mostly English with limited Ukrainian support. Articles are unverified and may overlap.
+## Reading the data
 
-Bundled assets from D3 v7, TopoJSON Client v3 and World Atlas v2 (Natural Earth).
+- Fiscal years run October through September. FY 2025 is the default. Net obligations sum monthly contract obligations across award types A–D. These are commitments including reductions, not disbursements.
+- Award counts include contracts with activity. Each transaction is one action, which may modify an existing award.
+- Geography refers to the primary place of performance. Gray areas have no matching state result. State sums may exclude overseas and unspecified work.
+- Contractor rankings use recipient entities, without rolling up parents. Select one to query its UEI when present. Name searches can match multiple entities.
+- Select a state, agency, contractor or product to replace the current scope. Rankings are capped at 100 entries. The transactions view displays up to 100 pages of 50 actions. CSV export covers the visible ranking or the current transaction page (first 50 from Overview).
+- The dashboard excludes grants, subawards, and state or municipal procurement. Records can be revised or published late.
+
+## Investigations
+
+Open http://127.0.0.1:8765/#investigations for monthly comparisons, contractor concentration and changes in annual obligations. National history starts in FY 2022. Filtered investigations request up to three fiscal years. Use a row to see annual amounts and open nationwide actions for that entity in either comparison year.
+
+Rankings match observed IDs in both years. Missing entries are never interpreted as zero. A rebound is an increase after a decline, even if the earlier level has not been recovered. Fastest growth requires at least $10M in prior obligations. Shares require complete monthly series. All amounts are nominal. These patterns can reflect purchasing cycles, reporting delays or changes to individual awards. Run matching checks with `node trends.test.js`.

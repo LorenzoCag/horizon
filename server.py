@@ -1,83 +1,62 @@
-import concurrent.futures, datetime, email.utils, html, json, re, subprocess, threading, time
-import xml.etree.ElementTree as ET
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+"""Local viewer for US federal prime contract actions."""
+from concurrent.futures import ThreadPoolExecutor
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse,parse_qs
+import datetime,hashlib,json,re,subprocess,threading,time
 
-sources = [
- ('Ukrainska Pravda','Ukraine','🇺🇦',31,49,'www.pravda.com.ua/rss/eng/'),
- ('The Moscow Times','Russia','🇷🇺',65,59,'www.themoscowtimes.com/rss/news'),
- ('Jerusalem Post','Israel','🇮🇱',35,31,'www.jpost.com/rss/rssfeedsfrontpage.aspx'),
- ('OC Media','Georgia','🇬🇪',44,42,'oc-media.org/feed/'),
- ('Dawn','Pakistan','🇵🇰',70,30,'www.dawn.com/feeds/home'),
- ('Premium Times','Nigeria','🇳🇬',8,9,'www.premiumtimesng.com/feed'),
- ('Rappler','Philippines','🇵🇭',122,12,'www.rappler.com/feed/'),
- ('South China Morning Post','Hong Kong','🇭🇰',114,23,'www.scmp.com/rss/91/feed'),
- ('Buenos Aires Times','Argentina','🇦🇷',-64,-34,'www.batimes.com.ar/feed'),
- ('Brasil de Fato','Brazil','🇧🇷',-50,-11,'www.brasildefato.com.br/rss'),
- ('France 24','France','🇫🇷',2,46,'www.france24.com/en/rss'),
- ('The Guardian','United Kingdom','🇬🇧',-4,55,'www.theguardian.com/world/rss'),
- ('NPR','United States','🇺🇸',-99,39,'feeds.npr.org/1004/rss.xml'),
- ('The Japan Times','Japan','🇯🇵',139,37,'www.japantimes.co.jp/feed/'),
- ('Daily Maverick','South Africa','🇿🇦',25,-29,'www.dailymaverick.co.za/feed/'),
-]
-cache=Path('.news.json')
-data=json.loads(cache.read_text()) if cache.exists() else {}
-lock=threading.Lock()
+CACHE=Path('data')
+CACHE.mkdir(exist_ok=True)
+pool=ThreadPoolExecutor(8)
+locks=[threading.Lock() for _ in range(31)]
+fields=['Award ID','Action Date','Recipient Name','Recipient UEI','Transaction Amount','Transaction Description','Awarding Agency','Awarding Sub Agency','Funding Agency','pop_city_name','pop_state_code','pop_country_name','product_or_service_description','product_or_service_code','Mod','generated_internal_id']
+def query(endpoint,filters,**options):
+    payload=json.dumps(dict(filters=filters,**options))
+    cmd=['curl','-fsSL','--max-time','50','--retry','1','https://api.usaspending.gov/api/v2/search/'+endpoint+'/', '-H','Content-Type: application/json','-d',payload]
+    result=json.loads(subprocess.check_output(cmd))
+    return result['results']
 
-def clean(s):
-    return ' '.join(html.unescape(re.sub('<[^>]*>', ' ',s or '')).split())
-
-def fetch(source):
-    name,country,flag,x,y,url=source
-    row=dict(name=name,country=country,flag=flag,x=x,y=y,url='https://'+url,items=[],updated=0)
-    try:
-        raw=subprocess.check_output(['curl','-fsL','--proto','=https','--max-time','12','--max-filesize','8000000',row['url']])
-        for item in ET.fromstring(raw).iter('item'):
-            title=clean(item.findtext('title'))
-            link=(item.findtext('link') or '').strip()
-            if not title or urlparse(link).scheme not in ['http','https']: continue
-            try: date=email.utils.parsedate_to_datetime(item.findtext('pubDate')).timestamp()
-            except (TypeError,ValueError,AttributeError): date=0
-            row['items'].append(dict(title=title,link=link,date=date,summary=clean(item.findtext('description'))[:650]))
-        if not row['items']: raise ValueError()
-        row.update(updated=time.time(),ok=True)
-    except (ValueError,ET.ParseError,subprocess.SubprocessError):
-        row={**data.get(name,row),'ok':False}
-    return row
-
-def refresh():
-    global data
-    if not lock.acquire(False): return
-    try:
-        with concurrent.futures.ThreadPoolExecutor(12) as pool:
-            data={r['name']:r for r in pool.map(fetch,sources)}
-        temp=cache.with_suffix('.tmp')
-        temp.write_text(json.dumps(data))
-        temp.replace(cache)
-    finally: lock.release()
+def get(year,scope='',value='',page=1):
+    key=hashlib.sha256(json.dumps([year,scope,value,page]).encode()).hexdigest()
+    path=CACHE/(key+'.json')
+    with locks[int(key[:4],16)%len(locks)]:
+        if path.exists() and time.time()-path.stat().st_mtime<86400:return path.read_bytes()
+        f={'award_type_codes':list('ABCD'),'time_period':[{'start_date':f'{year-1}-10-01','end_date':f'{year}-09-30'}]}
+        if scope=='state':f['place_of_performance_locations']=[dict(country='USA',state=value)]
+        elif scope=='agency':f['agencies']=[dict(type='awarding',tier='toptier',name=value)]
+        elif scope=='vendor':f['recipient_search_text']=[value]
+        elif scope=='psc':f['psc_codes']=[value]
+        elif scope=='search':f['keywords']=[value]
+        elif scope:raise ValueError()
+        calls={'transactions':('spending_by_transaction',dict(fields=fields,limit=50,page=page,sort='Transaction Amount',order='desc'))}
+        if page==1:
+            calls.update(months=('spending_over_time',dict(group='month')),awards=('spending_by_award_count',{}),states=('spending_by_geography',dict(scope='place_of_performance',geo_layer='state')))
+            for k in ('recipient','awarding_agency','psc'):
+                calls[k]=('spending_by_category/'+k,dict(limit=100))
+        jobs={k:pool.submit(query,p,f,**args) for k,(p,args) in calls.items()}
+        data={'date':datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
+        for k,j in jobs.items():
+            try:data[k]=j.result()
+            except Exception as e:print(k,e,flush=True);data[k]=None
+        if None in data.values() and path.exists():return path.read_bytes()
+        raw=json.dumps(data).encode()
+        if None not in data.values():path.write_bytes(raw)
+        return raw
 
 class Handler(SimpleHTTPRequestHandler):
-    def __init__(self,*args): super().__init__(*args,directory='public')
+    def __init__(self,*args):super().__init__(*args,directory='public')
     def do_GET(self):
-        if self.path!='/news': return super().do_GET()
-        body=json.dumps(list(data.values())).encode()
+        url=urlparse(self.path)
+        if url.path!='/api':return super().do_GET()
+        q={k:v[0] for k,v in parse_qs(url.query).items()}
+        try:
+            year=int(q.get('year',2025));page=int(q.get('page',1))
+            if year not in range(2022,2027) or not 1<=page<=100 or len(q.get('value',''))>200:raise ValueError()
+            body=get(year,q.get('scope',''),q.get('value',''),page)
+        except ValueError:return self.send_error(400)
         self.send_response(200)
         self.send_header('Content-Type','application/json')
         self.send_header('Cache-Control','no-store')
         self.end_headers()
         self.wfile.write(body)
-    def do_POST(self):
-        if self.path!='/refresh' or self.headers.get('X-Horizon')!='1': return self.send_error(400)
-        refresh()
-        self.path='/news'
-        self.do_GET()
-
-if __name__=='__main__':
-    server=ThreadingHTTPServer(('127.0.0.1',8765),Handler)
-    def periodic():
-        while True:
-            refresh()
-            time.sleep(900)
-    threading.Thread(target=periodic,daemon=True).start()
-    server.serve_forever()
+if __name__=='__main__':ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
