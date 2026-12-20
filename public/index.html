@@ -1,21 +1,35 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Horizon · Federal contracts</title><link rel="stylesheet" href="style.css">
+<link rel="icon" href="horizon.svg"><title>Horizon · Federal contracts</title><link rel="stylesheet" href="style.css">
 <script src="d3.js"></script><script src="topo.js"></script></head>
 <body>
-<header><div class="wrap head">
-<button id="brand"><svg width="36" height="34" viewBox="0 0 36 34" fill="currentColor"><path d="M17 2h2v4h-2zM6 18a12 12 0 0 1 24 0h-4a11 17 0 0 0-4-11 9 16 0 0 1 1 11h-4V7h-2v11h-4a9 16 0 0 1 1-11 11 17 0 0 0-4 11zM3 19h30v2H3zm3 4h4v6H6zm10 0h4v6h-4zm10 0h4v6h-4zM2 31h32v2H2z"/></svg>Horizon</button>
-<nav><button data-tab="Overview">Overview</button><button data-tab="Investigations">Investigations</button><button data-tab="Contractors">Contractors</button><button data-tab="Agencies">Agencies</button><button data-tab="Transactions">Transactions</button></nav>
+<header id="rail"><div class="head">
+<button id="brand" aria-label="Horizon home"><img width="32" src="horizon.svg" alt="">Horizon</button>
+<nav aria-label="Main navigation">
+<div class="group">Workspace</div>
+<button data-icon="grid" data-tab="Overview">Overview</button>
+<button data-icon="compass" data-tab="Discovery">Discovery</button>
+<button data-icon="pulse" data-tab="Investigations">Investigations</button>
+<div class="group">Explore</div>
+<button data-icon="office" data-tab="Contractors">Contractors</button>
+<button data-icon="bank" data-tab="Agencies">Agencies</button>
+<button data-icon="rows" data-tab="Transactions">Transactions</button>
+</nav>
 <button id="info" data-icon="info">Data guide</button>
+<a class="source" href="https://www.usaspending.gov/" target="_blank" rel="noopener">USAspending.gov <span>↗</span></a>
 </div></header>
+<button id="shade" aria-label="Dismiss navigation"></button>
+<div class="top"><div class="wrap"><button id="menu" data-icon="panel" aria-controls="rail" aria-label="Toggle navigation"></button>
+<span class="trail">Federal contracts</span><span class="chev">/</span><strong id="current">Overview</strong>
+<span id="date"></span></div></div>
 <main class="wrap">
 <div class="heading"><div><h1>Federal contract spending</h1><div id="subtitle"></div></div>
 <div class="tools"><label data-icon="calendar"><select id="year" aria-label="Fiscal year"></select></label><button id="export" data-icon="download">Export CSV</button></div></div>
 <div id="filter"></div><div id="status" role="status">Loading federal spending…</div>
 <div id="content"></div>
-<footer>Source: <a href="https://www.usaspending.gov/" target="_blank" rel="noopener">USAspending.gov ↗</a> · Federal prime contracts only · USD <span id="date"></span></footer>
+<footer>Source: <a href="https://www.usaspending.gov/" target="_blank" rel="noopener">USAspending.gov ↗</a> · Federal prime contracts only · USD</footer>
 </main>
 <dialog><button id="close" aria-label="Close">×</button><div id="detail"></div></dialog>
 <div id="tip" hidden></div>
-<script src="trends.js"></script><script src="investigate.js"></script><script src="main.js"></script>
+<script src="trends.js"></script><script src="investigate.js"></script><script src="discovery.js"></script><script src="main.js"></script>
 </body></html>

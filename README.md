@@ -18,3 +18,11 @@ The server queries https://api.usaspending.gov/api/v2/search/ and caches success
 Open http://127.0.0.1:8765/#investigations for monthly comparisons, contractor concentration and changes in annual obligations. National history starts in FY 2022. Filtered investigations request up to three fiscal years. Use a row to see annual amounts and open nationwide actions for that entity in either comparison year.
 
 Rankings match observed IDs in both years. Missing entries are never interpreted as zero. A rebound is an increase after a decline, even if the earlier level has not been recovered. Fastest growth requires at least $10M in prior obligations. Shares require complete monthly series. All amounts are nominal. These patterns can reflect purchasing cycles, reporting delays or changes to individual awards. Run matching checks with `node trends.test.js`.
+
+## Discovery
+
+Visit http://127.0.0.1:8765/#discovery. This national view clears any existing scope. It scans the selected fiscal year on demand, caches each scan for 24 hours and rechecks automatically while the feed stays open. Partial scans retry after 30 minutes. No background service runs while the app is stopped. Browser storage holds saved lead IDs and compares lead membership across successful scans. New means newly detected since the prior scan in this browser, not newly awarded.
+
+The sample combines the 25 largest actions per elapsed fiscal month and 10 largest per selected agency (see discovery.py). Only positive actions are retained. Award, modification, date and amount identify duplicates. The two largest distinct awards per sample are checked for latest competition details. One offer under full and open competition (including after exclusions) is separate from explicitly noncompeted awards. These fields can postdate the sampled action. Repeated actions must span three sampled months. Cross-agency actions need at least $50M and different funding and awarding agencies.
+
+Annual changes require a matched entity, $10M prior obligations, and both $50M and 35% absolute movement. The current fiscal year is available for action discovery and excludes annual comparisons. Signal filters overlap. The feed is a sample, not an audit. Run `node discovery.test.js` and `node trends.test.js` to check the detection logic.

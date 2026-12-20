@@ -2,9 +2,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
+from discovery import feed
 from urllib.parse import urlparse,parse_qs
 import datetime,hashlib,json,re,subprocess,threading,time
 
+today=datetime.date.today()
+current_fy=today.year+int(today.month>=10)
 CACHE=Path('data')
 CACHE.mkdir(exist_ok=True)
 pool=ThreadPoolExecutor(8)
@@ -47,12 +50,12 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args):super().__init__(*args,directory='public')
     def do_GET(self):
         url=urlparse(self.path)
-        if url.path!='/api':return super().do_GET()
+        if url.path not in ('/api','/discovery'):return super().do_GET()
         q={k:v[0] for k,v in parse_qs(url.query).items()}
         try:
             year=int(q.get('year',2025));page=int(q.get('page',1))
-            if year not in range(2022,2027) or not 1<=page<=100 or len(q.get('value',''))>200:raise ValueError()
-            body=get(year,q.get('scope',''),q.get('value',''),page)
+            if year not in range(2022,current_fy+1) or not 1<=page<=100 or len(q.get('value',''))>200:raise ValueError()
+            body=feed(year,query,fields) if url.path=='/discovery' else get(year,q.get('scope',''),q.get('value',''),page)
         except ValueError:return self.send_error(400)
         self.send_response(200)
         self.send_header('Content-Type','application/json')
